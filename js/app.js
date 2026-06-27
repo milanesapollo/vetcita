@@ -329,7 +329,31 @@
           var cancelBtn = document.createElement('button');
           cancelBtn.className = 'btn btn--tiny btn--danger';
           cancelBtn.textContent = 'Cancelar';
-          cancelBtn.addEventListener('click', function (e) { e.stopPropagation(); if (confirm('¿Cancelar esta cita?')) { VetData.cancelAppointment(apt.id); showToast('Cita cancelada', 'info'); renderDashboard(); } });
+          cancelBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            showModal('Cancelar cita', function (body) {
+              var p = document.createElement('p');
+              p.textContent = '¿Cancelar esta cita? Se notificará al cliente.';
+              body.appendChild(p);
+              var actions = document.createElement('div');
+              actions.className = 'form__actions';
+              var yesBtn = document.createElement('button');
+              yesBtn.className = 'btn btn--danger';
+              yesBtn.textContent = 'Sí, cancelar';
+              yesBtn.addEventListener('click', function () {
+                closeModal();
+                VetData.cancelAppointment(apt.id);
+                showToast('Cita cancelada', 'info');
+                renderDashboard();
+              });
+              var noBtn = document.createElement('button');
+              noBtn.className = 'btn btn--secondary modal-close-btn';
+              noBtn.textContent = 'Volver';
+              actions.appendChild(yesBtn);
+              actions.appendChild(noBtn);
+              body.appendChild(actions);
+            });
+          });
           actionsDiv.appendChild(cancelBtn);
 
           card.appendChild(actionsDiv);
@@ -405,17 +429,34 @@
     if (!pet) return;
     var result = VetData.deletePet(id);
     if (result.error) {
-      showModal('Eliminar mascota', '<p>' + result.error + '</p><button class="btn btn--danger" id="confirmPetDelete">Eliminar de todas formas</button><button class="btn btn--secondary" id="cancelPetDelete">Cancelar</button>');
-      document.getElementById('confirmPetDelete').addEventListener('click', function () {
-        closeModal();
-        var data = VetData.loadData();
-        data.pets = data.pets.filter(function (p) { return p.id !== id; });
-        data.vaccines = data.vaccines.filter(function (v) { return v.petId !== id; });
-        VetData.saveData(data);
-        renderPetsList();
-        showToast('Mascota eliminada', 'success');
+      showModal('Eliminar mascota', function (body) {
+        var p = document.createElement('p');
+        p.textContent = result.error;
+        body.appendChild(p);
+        var actions = document.createElement('div');
+        actions.className = 'form__actions';
+        var confirmBtn = document.createElement('button');
+        confirmBtn.className = 'btn btn--danger';
+        confirmBtn.id = 'confirmPetDelete';
+        confirmBtn.textContent = 'Eliminar de todas formas';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.className = 'btn btn--secondary';
+        cancelBtn.id = 'cancelPetDelete';
+        cancelBtn.textContent = 'Cancelar';
+        actions.appendChild(confirmBtn);
+        actions.appendChild(cancelBtn);
+        body.appendChild(actions);
+        document.getElementById('confirmPetDelete').addEventListener('click', function () {
+          closeModal();
+          var data = VetData.loadData();
+          data.pets = data.pets.filter(function (p) { return p.id !== id; });
+          data.vaccines = data.vaccines.filter(function (v) { return v.petId !== id; });
+          VetData.saveData(data);
+          renderPetsList();
+          showToast('Mascota eliminada', 'success');
+        });
+        document.getElementById('cancelPetDelete').addEventListener('click', closeModal);
       });
-      document.getElementById('cancelPetDelete').addEventListener('click', closeModal);
     } else {
       renderPetsList();
       showToast('Mascota eliminada', 'success');
@@ -458,8 +499,8 @@
 
     var nameErr = validateField(name, [
       { required: true, msg: 'El nombre es requerido' },
-      { min: 2, msg: 'Mínimo 2 caracteres' },
-      { max: 50, msg: 'Máximo 50 caracteres' }
+      { regex: VALIDATORS.petName, msg: 'Solo letras, números, espacios, . y - (2-50)' },
+      { min: 2, msg: 'Mínimo 2 caracteres' }
     ]);
     var speciesErr = validateField(species, [
       { required: true, msg: 'Selecciona una especie' }
@@ -468,7 +509,9 @@
       { max: 50, msg: 'Máximo 50 caracteres' }
     ]) : '';
     var weightErr = weight ? validateField(weight, [
-      { regex: VALIDATORS.number, msg: 'Ingresa un número válido' }
+      { regex: VALIDATORS.number, msg: 'Ingresa un número válido' },
+      { minVal: 0.01, msg: 'El peso debe ser mayor a 0' },
+      { maxVal: 500, msg: 'El peso parece demasiado alto (máx 500 kg)' }
     ]) : '';
 
     if (nameErr || speciesErr || breedErr || weightErr) {
@@ -702,7 +745,23 @@
     container.querySelectorAll('[data-apt-cancel]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var id = parseInt(btn.getAttribute('data-apt-cancel'), 10);
-        showModal('Cancelar cita', '<p>¿Estás seguro de cancelar esta cita?</p><div class="form__actions"><button class="btn btn--danger modal-confirm-cancel" data-apt-id="' + id + '">Cancelar cita</button><button class="btn btn--secondary modal-close-btn">Cerrar</button></div>');
+        showModal('Cancelar cita', function (body) {
+          var p = document.createElement('p');
+          p.textContent = '¿Estás seguro de cancelar esta cita?';
+          body.appendChild(p);
+          var actions = document.createElement('div');
+          actions.className = 'form__actions';
+          var confirmBtn = document.createElement('button');
+          confirmBtn.className = 'btn btn--danger modal-confirm-cancel';
+          confirmBtn.setAttribute('data-apt-id', id);
+          confirmBtn.textContent = 'Cancelar cita';
+          var cancelBtn = document.createElement('button');
+          cancelBtn.className = 'btn btn--secondary modal-close-btn';
+          cancelBtn.textContent = 'Cerrar';
+          actions.appendChild(confirmBtn);
+          actions.appendChild(cancelBtn);
+          body.appendChild(actions);
+        });
       });
     });
     container.querySelectorAll('[data-apt-notes]').forEach(function (btn) {
@@ -716,12 +775,27 @@
         var id = parseInt(btn.getAttribute('data-apt-view-notes'), 10);
         var apt = VetData.getAppointmentById(id);
         if (apt && apt.notes) {
-          showModal('Notas Clínicas',
-            '<p><strong>Diagnóstico:</strong> ' + escHtml(apt.notes.diagnosis || '—') + '</p>' +
-            '<p><strong>Tratamiento:</strong> ' + escHtml(apt.notes.treatment || '—') + '</p>' +
-            '<p><strong>Observaciones:</strong> ' + escHtml(apt.notes.observations || '—') + '</p>' +
-            '<button class="btn btn--secondary" id="closeModalBtn">Cerrar</button>');
-          document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+          showModal('Notas Clínicas', function (body) {
+            var fields = [
+              { label: 'Diagnóstico', value: apt.notes.diagnosis },
+              { label: 'Tratamiento', value: apt.notes.treatment },
+              { label: 'Observaciones', value: apt.notes.observations }
+            ];
+            fields.forEach(function (f) {
+              var p = document.createElement('p');
+              var strong = document.createElement('strong');
+              strong.textContent = f.label + ': ';
+              p.appendChild(strong);
+              p.appendChild(document.createTextNode(f.value || '—'));
+              body.appendChild(p);
+            });
+            var closeBtn = document.createElement('button');
+            closeBtn.className = 'btn btn--secondary';
+            closeBtn.id = 'closeModalBtn';
+            closeBtn.textContent = 'Cerrar';
+            body.appendChild(closeBtn);
+            document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+          });
         }
       });
     });
@@ -810,7 +884,8 @@
     if (speciesErr) { showToast(speciesErr, 'error'); return; }
     if (!serviceId) { showToast('Selecciona un servicio', 'error'); return; }
     if (!vetId) { showToast('Selecciona un veterinario', 'error'); return; }
-    if (!date) { showToast('Selecciona una fecha', 'error'); return; }
+    var dateErr = validateFutureDate(date);
+    if (dateErr) { showToast(dateErr, 'error'); return; }
     if (!time) { showToast('Selecciona un horario', 'error'); return; }
 
     var petsOfSpecies = VetData.getAllPets().filter(function (p) { return p.species === species; });
@@ -889,63 +964,76 @@
     document.getElementById('calTitle').textContent = months[calendarDate.getMonth()] + ' ' + calendarDate.getFullYear();
   }
 
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
   function renderMonthView() {
     var grid = document.getElementById('calendarGrid');
+    grid.innerHTML = '';
     var year = calendarDate.getFullYear();
     var month = calendarDate.getMonth();
     var firstDay = new Date(year, month, 1).getDay();
     var daysInMonth = new Date(year, month + 1, 0).getDate();
-    var daysInPrev = new Date(year, month, 0).getDate();
     var today = VetData.todayStr();
-
     var apts = VetData.getAppointmentsForMonth(year, month + 1);
 
-    var html = '<div class="calendar-header">';
+    var header = document.createElement('div');
+    header.className = 'calendar-header';
     ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].forEach(function (d) {
-      html += '<div class="calendar-header__day">' + d + '</div>';
+      var dayEl = document.createElement('div');
+      dayEl.className = 'calendar-header__day';
+      dayEl.textContent = d;
+      header.appendChild(dayEl);
     });
-    html += '</div><div class="calendar-body">';
+    grid.appendChild(header);
 
+    var body = document.createElement('div');
+    body.className = 'calendar-body';
     var totalDays = firstDay + daysInMonth;
     var rows = Math.ceil(totalDays / 7);
+    var dayNum = 1 - firstDay;
 
-    var day = 1 - firstDay;
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < 7; c++) {
-        var dateObj = new Date(year, month, day);
-        var dateStr = dateObj.getFullYear() + '-' +
-          ((dateObj.getMonth() + 1) < 10 ? '0' : '') + (dateObj.getMonth() + 1) + '-' +
-          (dateObj.getDate() < 10 ? '0' : '') + dateObj.getDate();
+        var dateObj = new Date(year, month, dayNum);
+        var dateStr = dateObj.getFullYear() + '-' + pad(dateObj.getMonth() + 1) + '-' + pad(dateObj.getDate());
+        var dayEl = document.createElement('div');
+        dayEl.className = 'calendar-day';
+        if (dayNum < 1 || dayNum > daysInMonth) dayEl.classList.add('calendar-day--other');
+        if (dateStr === today) dayEl.classList.add('calendar-day--today');
+        dayEl.setAttribute('data-date', dateStr);
 
-        var classes = 'calendar-day';
-        if (day < 1 || day > daysInMonth) classes += ' calendar-day--other';
-        if (dateStr === today) classes += ' calendar-day--today';
+        var numEl = document.createElement('div');
+        numEl.className = 'calendar-day__number';
+        numEl.textContent = (dayNum >= 1 && dayNum <= daysInMonth) ? '' + dayNum : '';
+        dayEl.appendChild(numEl);
 
-        html += '<div class="' + classes + '" data-date="' + dateStr + '">';
-        html += '<div class="calendar-day__number">' + (day >= 1 && day <= daysInMonth ? day : '') + '</div>';
-
-        if (day >= 1 && day <= daysInMonth) {
+        if (dayNum >= 1 && dayNum <= daysInMonth) {
           var dayApts = apts.filter(function (a) { return a.date === dateStr; });
           dayApts.slice(0, 3).forEach(function (a) {
             var pet = VetData.getPetById(a.petId);
-            html += '<div class="calendar-day__event calendar-day__event--' + a.status + '">' + (pet ? escHtml(pet.name) : '?') + ' — ' + (a.time || '') + '</div>';
+            var eventEl = document.createElement('div');
+            eventEl.className = 'calendar-day__event calendar-day__event--' + a.status;
+            eventEl.textContent = (pet ? pet.name : '?') + ' — ' + (a.time || '');
+            dayEl.appendChild(eventEl);
           });
           if (dayApts.length > 3) {
-            html += '<div style="font-size:0.65rem;color:var(--text-dim)">+' + (dayApts.length - 3) + ' más</div>';
+            var moreEl = document.createElement('div');
+            moreEl.style.cssText = 'font-size:0.65rem;color:var(--text-dim)';
+            moreEl.textContent = '+' + (dayApts.length - 3) + ' más';
+            dayEl.appendChild(moreEl);
           }
         }
-        html += '</div>';
-        day++;
+        body.appendChild(dayEl);
+        dayNum++;
       }
     }
-    html += '</div>';
-    grid.innerHTML = html;
+    grid.appendChild(body);
 
     grid.querySelectorAll('.calendar-day').forEach(function (el) {
       el.addEventListener('click', function () {
         var date = el.getAttribute('data-date');
         if (date) {
-          calendarDate = new Date(date);
+          calendarDate = new Date(date + 'T12:00:00');
           calendarView = 'day';
           renderCalendar();
         }
@@ -955,53 +1043,68 @@
 
   function renderWeekView() {
     var grid = document.getElementById('calendarGrid');
+    grid.innerHTML = '';
     var startOfWeek = new Date(calendarDate);
     startOfWeek.setDate(calendarDate.getDate() - calendarDate.getDay());
     var hours = [];
     for (var h = 8; h <= 18; h++) { hours.push(h); }
+    var dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
-    var html = '<div class="calendar-header">';
-    html += '<div class="calendar-header__day"></div>';
+    var header = document.createElement('div');
+    header.className = 'calendar-header';
+    var emptyHeader = document.createElement('div');
+    emptyHeader.className = 'calendar-header__day';
+    header.appendChild(emptyHeader);
     for (var d = 0; d < 7; d++) {
       var wd = new Date(startOfWeek);
       wd.setDate(startOfWeek.getDate() + d);
-      var dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-      html += '<div class="calendar-header__day">' + dayNames[d] + ' ' + wd.getDate() + '</div>';
+      var dayEl = document.createElement('div');
+      dayEl.className = 'calendar-header__day';
+      dayEl.textContent = dayNames[d] + ' ' + wd.getDate();
+      header.appendChild(dayEl);
     }
-    html += '</div><div class="calendar-week-view">';
+    grid.appendChild(header);
+
+    var weekView = document.createElement('div');
+    weekView.className = 'calendar-week-view';
 
     hours.forEach(function (h) {
-      html += '<div class="calendar-week-row">';
-      html += '<div class="calendar-week-row__time">' + (h < 10 ? '0' : '') + h + ':00</div>';
+      var row = document.createElement('div');
+      row.className = 'calendar-week-row';
+      var timeEl = document.createElement('div');
+      timeEl.className = 'calendar-week-row__time';
+      timeEl.textContent = pad(h) + ':00';
+      row.appendChild(timeEl);
+
       for (var d = 0; d < 7; d++) {
         var wd = new Date(startOfWeek);
         wd.setDate(startOfWeek.getDate() + d);
-        var dateStr = wd.getFullYear() + '-' +
-          ((wd.getMonth() + 1) < 10 ? '0' : '') + (wd.getMonth() + 1) + '-' +
-          (wd.getDate() < 10 ? '0' : '') + wd.getDate();
-        var timeStr = (h < 10 ? '0' : '') + h + ':00';
+        var dateStr = wd.getFullYear() + '-' + pad(wd.getMonth() + 1) + '-' + pad(wd.getDate());
+        var timeStr = pad(h) + ':00';
 
+        var cell = document.createElement('div');
+        cell.className = 'calendar-week-row__cell';
         var apts = VetData.getAllAppointments().filter(function (a) {
           return a.date === dateStr && a.time === timeStr && a.status !== 'cancelada';
         });
-        html += '<div class="calendar-week-row__cell">';
         apts.forEach(function (a) {
           var pet = VetData.getPetById(a.petId);
-          html += '<div class="calendar-day__event calendar-day__event--' + a.status + '">' + (pet ? escHtml(pet.name) : '?') + '</div>';
+          var eventEl = document.createElement('div');
+          eventEl.className = 'calendar-day__event calendar-day__event--' + a.status;
+          eventEl.textContent = pet ? pet.name : '?';
+          cell.appendChild(eventEl);
         });
-        html += '</div>';
+        row.appendChild(cell);
       }
-      html += '</div>';
+      weekView.appendChild(row);
     });
-    html += '</div>';
-    grid.innerHTML = html;
+    grid.appendChild(weekView);
   }
 
   function renderDayView() {
     var grid = document.getElementById('calendarGrid');
-    var dateStr = calendarDate.getFullYear() + '-' +
-      ((calendarDate.getMonth() + 1) < 10 ? '0' : '') + (calendarDate.getMonth() + 1) + '-' +
-      (calendarDate.getDate() < 10 ? '0' : '') + calendarDate.getDate();
+    grid.innerHTML = '';
+    var dateStr = calendarDate.getFullYear() + '-' + pad(calendarDate.getMonth() + 1) + '-' + pad(calendarDate.getDate());
 
     var apts = VetData.getAppointmentsForDate(dateStr);
     apts.sort(function (a, b) { return (a.time || '').localeCompare(b.time || ''); });
@@ -1009,24 +1112,44 @@
     var hours = [];
     for (var h = 8; h <= 18; h++) { hours.push(h); }
 
-    var html = '<div class="calendar-day-view">';
+    var dayView = document.createElement('div');
+    dayView.className = 'calendar-day-view';
+
     hours.forEach(function (h) {
-      var timeStr = (h < 10 ? '0' : '') + h + ':00';
-      var hourApts = apts.filter(function (a) { return a.time && a.time.indexOf((h < 10 ? '0' : '') + h) === 0; });
-      html += '<div class="calendar-day-row">';
-      html += '<div class="calendar-week-row__time">' + timeStr + '</div>';
-      html += '<div class="calendar-week-row__cell" style="min-height:60px;padding:4px">';
+      var timeStr = pad(h) + ':00';
+      var hourApts = apts.filter(function (a) { return a.time && a.time.indexOf(pad(h)) === 0; });
+
+      var row = document.createElement('div');
+      row.className = 'calendar-day-row';
+      var timeEl = document.createElement('div');
+      timeEl.className = 'calendar-week-row__time';
+      timeEl.textContent = timeStr;
+      row.appendChild(timeEl);
+
+      var cell = document.createElement('div');
+      cell.className = 'calendar-week-row__cell';
+      cell.style.cssText = 'min-height:60px;padding:4px';
+
       hourApts.forEach(function (a) {
         var pet = VetData.getPetById(a.petId);
         var svc = VetData.getServiceById(a.serviceId);
-        html += '<div style="background:var(--primary-bg);border-radius:4px;padding:6px 10px;margin-bottom:2px;font-size:0.8rem;border-left:3px solid var(--primary)">' +
-          '<strong>' + (pet ? escHtml(pet.name) : '?') + '</strong> — ' + (svc ? svc.name : '') +
-          ' <span class="badge badge--' + a.status + '">' + VetData.getStatusLabel(a.status) + '</span></div>';
+        var eventEl = document.createElement('div');
+        eventEl.style.cssText = 'background:var(--primary-bg);border-radius:4px;padding:6px 10px;margin-bottom:2px;font-size:0.8rem;border-left:3px solid var(--primary)';
+        var strong = document.createElement('strong');
+        strong.textContent = pet ? pet.name : '?';
+        eventEl.appendChild(strong);
+        var sep = document.createTextNode(' — ' + (svc ? svc.name : ''));
+        eventEl.appendChild(sep);
+        var badge = document.createElement('span');
+        badge.className = 'badge badge--' + a.status;
+        badge.textContent = VetData.getStatusLabel(a.status);
+        eventEl.appendChild(badge);
+        cell.appendChild(eventEl);
       });
-      html += '</div></div>';
+      row.appendChild(cell);
+      dayView.appendChild(row);
     });
-    html += '</div>';
-    grid.innerHTML = html;
+    grid.appendChild(dayView);
   }
 
   /* ===== SERVICIOS (RF-19) ===== */
@@ -1070,30 +1193,108 @@
 
   function showServiceModal(svc) {
     var isEdit = !!svc;
-    showModal(isEdit ? 'Editar Servicio' : 'Nuevo Servicio',
-      '<form id="serviceModalForm" class="form">' +
-        '<div class="form__group"><label class="form__label">Nombre</label><input type="text" id="svcName" class="form__input" value="' + (isEdit ? escHtml(svc.name) : '') + '"></div>' +
-        '<div class="form__row"><div class="form__group"><label class="form__label">Duración (min)</label><input type="number" id="svcDuration" class="form__input" value="' + (isEdit ? svc.duration : '30') + '"></div>' +
-        '<div class="form__group"><label class="form__label">Precio</label><input type="number" id="svcPrice" class="form__input" value="' + (isEdit ? svc.price : '') + '"></div></div>' +
-        '<div class="form__group"><label class="form__label">Descripción</label><textarea id="svcDescription" class="form__textarea">' + (isEdit ? escHtml(svc.description || '') : '') + '</textarea></div>' +
-        '<div class="form__actions"><button type="submit" class="btn btn--primary">Guardar</button></div>' +
-      '</form>'
-    );
-    document.getElementById('serviceModalForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var name = document.getElementById('svcName').value.trim();
-      var duration = parseInt(document.getElementById('svcDuration').value, 10);
-      var price = parseInt(document.getElementById('svcPrice').value, 10);
-      var description = document.getElementById('svcDescription').value.trim();
-      if (!name || !duration || !price) { showToast('Completa todos los campos', 'error'); return; }
-      if (isEdit) {
-        VetData.updateService(svc.id, { name: name, duration: duration, price: price, description: description });
-      } else {
-        VetData.createService(name, duration, price, description);
+    showModal(isEdit ? 'Editar Servicio' : 'Nuevo Servicio', function (body) {
+      var form = document.createElement('form');
+      form.id = 'serviceModalForm';
+      form.className = 'form';
+
+      function addField(labelText, inputEl) {
+        var group = document.createElement('div');
+        group.className = 'form__group';
+        var label = document.createElement('label');
+        label.className = 'form__label';
+        label.textContent = labelText;
+        group.appendChild(label);
+        group.appendChild(inputEl);
+        return group;
       }
-      closeModal();
-      renderServices();
-      showToast(isEdit ? 'Servicio actualizado' : 'Servicio creado', 'success');
+
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.id = 'svcName';
+      nameInput.className = 'form__input';
+      nameInput.placeholder = 'Nombre del servicio';
+      nameInput.value = isEdit ? svc.name : '';
+      form.appendChild(addField('Nombre *', nameInput));
+
+      var row = document.createElement('div');
+      row.className = 'form__row';
+
+      var durInput = document.createElement('input');
+      durInput.type = 'number';
+      durInput.id = 'svcDuration';
+      durInput.className = 'form__input';
+      durInput.placeholder = '30';
+      durInput.min = '5';
+      durInput.max = '480';
+      durInput.value = isEdit ? svc.duration : '30';
+      row.appendChild(addField('Duración (min) *', durInput));
+
+      var priceInput = document.createElement('input');
+      priceInput.type = 'number';
+      priceInput.id = 'svcPrice';
+      priceInput.className = 'form__input';
+      priceInput.placeholder = 'Ej: 5000';
+      priceInput.min = '0';
+      priceInput.step = '100';
+      priceInput.value = isEdit ? svc.price : '';
+      row.appendChild(addField('Precio ($) *', priceInput));
+
+      form.appendChild(row);
+
+      var descTextarea = document.createElement('textarea');
+      descTextarea.id = 'svcDescription';
+      descTextarea.className = 'form__textarea';
+      descTextarea.placeholder = 'Descripción del servicio';
+      descTextarea.textContent = isEdit ? svc.description || '' : '';
+      form.appendChild(addField('Descripción', descTextarea));
+
+      var actions = document.createElement('div');
+      actions.className = 'form__actions';
+      var submitBtn = document.createElement('button');
+      submitBtn.type = 'submit';
+      submitBtn.className = 'btn btn--primary';
+      submitBtn.textContent = 'Guardar';
+      actions.appendChild(submitBtn);
+      form.appendChild(actions);
+
+      body.appendChild(form);
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = nameInput.value.trim();
+        var duration = parseInt(durInput.value, 10);
+        var price = parseInt(priceInput.value, 10);
+        var description = descTextarea.value.trim();
+
+        var nameErr = validateField(name, [
+          { required: true, msg: 'El nombre es requerido' },
+          { min: 2, msg: 'Mínimo 2 caracteres' },
+          { max: 100, msg: 'Máximo 100 caracteres' }
+        ]);
+        var durErr = validateField(String(duration), [
+          { required: true, msg: 'La duración es requerida' },
+          { regex: VALIDATORS.positiveInt, msg: 'Debe ser un número entero positivo' }
+        ]);
+        var priceErr = validateField(String(price), [
+          { required: true, msg: 'El precio es requerido' },
+          { regex: VALIDATORS.positiveInt, msg: 'Debe ser un número entero positivo' }
+        ]);
+
+        if (nameErr || durErr || priceErr) {
+          showToast(nameErr || durErr || priceErr, 'error');
+          return;
+        }
+
+        if (isEdit) {
+          VetData.updateService(svc.id, { name: sanitize(name), duration: duration, price: price, description: sanitize(description) });
+        } else {
+          VetData.createService(sanitize(name), duration, price, sanitize(description));
+        }
+        closeModal();
+        renderServices();
+        showToast(isEdit ? 'Servicio actualizado' : 'Servicio creado', 'success');
+      });
     });
   }
 
@@ -1343,6 +1544,7 @@
     email: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
     phone: /^[\d\s\+\-\(\)]{7,20}$/,
     name: /^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]{2,50}$/,
+    petName: /^[a-zA-ZáéíóúÁÉÍÓÚñÑ0-9\s\.\-]{1,50}$/,
     password: /^.{6,}$/,
     number: /^\d+(\.\d+)?$/,
     positiveInt: /^[1-9]\d*$/
@@ -1353,9 +1555,23 @@
       var rule = rules[i];
       if (rule.required && !value) return rule.msg;
       if (rule.regex && !rule.regex.test(value)) return rule.msg;
-      if (rule.min && value.length < rule.min) return rule.msg;
-      if (rule.max && value.length > rule.max) return rule.msg;
+      if (rule.min != null && value.length < rule.min) return rule.msg;
+      if (rule.max != null && value.length > rule.max) return rule.msg;
+      if (rule.minVal != null && parseFloat(value) < rule.minVal) return rule.msg;
+      if (rule.maxVal != null && parseFloat(value) > rule.maxVal) return rule.msg;
     }
+    return '';
+  }
+
+  function validateFutureDate(dateStr) {
+    if (!dateStr) return 'La fecha es requerida';
+    var parts = dateStr.split('-');
+    if (parts.length !== 3) return 'Formato de fecha inválido';
+    var inputDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (isNaN(inputDate.getTime())) return 'Fecha inválida';
+    if (inputDate < today) return 'La fecha debe ser hoy o futura';
     return '';
   }
 
@@ -1386,10 +1602,21 @@
     }, 3000);
   }
 
-  function showModal(title, bodyHtml) {
+  function showModal(title, buildContent) {
     var overlay = document.getElementById('modalOverlay');
     document.getElementById('modalTitle').textContent = title;
-    document.getElementById('modalBody').innerHTML = bodyHtml;
+    var body = document.getElementById('modalBody');
+    body.innerHTML = '';
+    if (typeof buildContent === 'function') {
+      buildContent(body);
+    }
+    overlay.hidden = false;
+  }
+
+  function showModalHtml(title, html) {
+    var overlay = document.getElementById('modalOverlay');
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = html;
     overlay.hidden = false;
   }
 
