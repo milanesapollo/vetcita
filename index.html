@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VetCita - Gestión de Citas Veterinarias</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ========== AUTH VIEWS (públicas) ========== -->
+    <div id="view-login" class="view auth-view">
+      <div class="auth-card">
+        <div class="auth-card__header">
+          <h1 class="auth-card__logo">VetCita</h1>
+          <p class="auth-card__subtitle">Iniciar sesión</p>
+        </div>
+        <form id="loginForm" class="form" novalidate>
+          <div class="form__group">
+            <label for="loginEmail" class="form__label">Correo electrónico</label>
+            <input type="email" id="loginEmail" class="form__input" placeholder="correo@ejemplo.com" autocomplete="email">
+            <span class="form__error" id="loginEmailError"></span>
+          </div>
+          <div class="form__group">
+            <label for="loginPassword" class="form__label">Contraseña</label>
+            <input type="password" id="loginPassword" class="form__input" placeholder="••••••••" autocomplete="current-password">
+            <span class="form__error" id="loginPasswordError"></span>
+          </div>
+          <button type="submit" class="form__submit form__submit--primary">Ingresar</button>
+          <div class="auth-card__links">
+            <a href="#" data-nav="recovery" class="auth-link">¿Olvidaste tu contraseña?</a>
+            <span class="auth-sep">|</span>
+            <a href="#" data-nav="register" class="auth-link">Crear cuenta</a>
+          </div>
+        </form>
+        <div id="loginError" class="form__error form__error--center" aria-live="polite"></div>
+        <div class="auth-card__footer">
+          <p class="auth-card__demo"><strong>Demo:</strong> admin@vetcita.com / admin123</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="view-register" class="view auth-view" hidden>
+      <div class="auth-card">
+        <div class="auth-card__header">
+          <h1 class="auth-card__logo">VetCita</h1>
+          <p class="auth-card__subtitle">Crear cuenta</p>
+        </div>
+        <form id="registerForm" class="form" novalidate>
+          <div class="form__group">
+            <label for="regName" class="form__label">Nombre completo</label>
+            <input type="text" id="regName" class="form__input" placeholder="Juan Pérez" autocomplete="name">
+            <span class="form__error" id="regNameError"></span>
+          </div>
+          <div class="form__group">
+            <label for="regEmail" class="form__label">Correo electrónico</label>
+            <input type="email" id="regEmail" class="form__input" placeholder="correo@ejemplo.com" autocomplete="email">
+            <span class="form__error" id="regEmailError"></span>
+          </div>
+          <div class="form__group">
+            <label for="regPhone" class="form__label">Teléfono</label>
+            <input type="tel" id="regPhone" class="form__input" placeholder="+52 55 1234 5678" autocomplete="tel">
+            <span class="form__error" id="regPhoneError"></span>
+          </div>
+          <div class="form__group">
+            <label for="regPassword" class="form__label">Contraseña</label>
+            <input type="password" id="regPassword" class="form__input" placeholder="Mín. 6 caracteres" autocomplete="new-password">
+            <span class="form__error" id="regPasswordError"></span>
+          </div>
+          <button type="submit" class="form__submit form__submit--primary">Crear cuenta</button>
+          <p class="auth-card__links">
+            <a href="#" data-nav="login" class="auth-link">¿Ya tienes cuenta? Inicia sesión</a>
+          </p>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========== RECOVERY VIEW ========== -->
+    <div id="view-recovery" class="view auth-view" hidden>
+      <div class="auth-card">
+        <div class="auth-card__header">
+          <h1 class="auth-card__logo">VetCita</h1>
+          <p class="auth-card__subtitle">Recuperar contraseña</p>
+        </div>
+        <form id="recoveryForm" class="form" novalidate>
+          <div class="form__group">
+            <label for="recoveryEmail" class="form__label">Correo electrónico</label>
+            <input type="email" id="recoveryEmail" class="form__input" placeholder="correo@ejemplo.com" autocomplete="email">
+            <span class="form__error" id="recoveryEmailError"></span>
+          </div>
+          <button type="submit" class="form__submit form__submit--primary">Enviar enlace de recuperación</button>
+          <p class="auth-card__links">
+            <a href="#" data-nav="login" class="auth-link">Volver a inicio de sesión</a>
+          </p>
+        </form>
+        <div id="recoverySuccess" class="form__success" hidden>
+          <p>Se ha enviado un enlace de recuperación a tu correo electrónico. Válido por 24 horas.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== MAIN LAYOUT (autenticado) ========== -->
+    <div id="view-main" class="view main-layout" hidden>
+      <!-- Sidebar -->
+      <aside class="sidebar" id="sidebar" role="navigation" aria-label="Navegación principal">
+        <div class="sidebar__header">
+          <h2 class="sidebar__logo">VetCita</h2>
+        </div>
+        <nav class="sidebar__nav" id="sidebarNav">
+        </nav>
+        <div class="sidebar__footer">
+          <div class="sidebar__user" id="sidebarUser">
+            <div class="sidebar__user-avatar" id="userAvatar">U</div>
+            <div class="sidebar__user-info">
+              <span class="sidebar__user-name" id="userName">Usuario</span>
+              <span class="sidebar__user-role" id="userRole">Rol</span>
+            </div>
+          </div>
+          <button class="sidebar__logout" id="logoutBtn" aria-label="Cerrar sesión">Cerrar sesión</button>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="content" id="mainContent" role="main">
+        <!-- Mobile header -->
+        <div class="mobile-header">
+          <button class="mobile-header__toggle" id="sidebarToggle" aria-label="Abrir menú" aria-expanded="false">☰</button>
+          <span class="mobile-header__title" id="mobileTitle">VetCita</span>
+        </div>
+
+        <!-- ===== Dashboard (RF-18) ===== -->
+        <section id="view-dashboard" class="view-section" data-role="all">
+          <div class="section-header">
+            <h2 class="section__title">Dashboard</h2>
+          </div>
+          <div class="dashboard-grid" id="dashboardGrid"></div>
+        </section>
+
+        <!-- ===== Mascotas: Lista (RF-05) ===== -->
+        <section id="view-pets" class="view-section" data-role="cliente,veterinario,admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Mis Mascotas</h2>
+            <button class="btn btn--primary" id="addPetBtn" aria-label="Registrar nueva mascota">+ Nueva</button>
+          </div>
+          <div class="search-bar">
+            <input type="text" id="petSearch" class="form__input" placeholder="Buscar por nombre, especie o raza..." aria-label="Buscar mascotas">
+          </div>
+          <div id="petsList" class="card-grid" aria-live="polite"></div>
+        </section>
+
+        <!-- ===== Mascotas: Formulario (RF-05, RF-06) ===== -->
+        <section id="view-pet-form" class="view-section" data-role="cliente,veterinario,admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title" id="petFormTitle">Registrar Mascota</h2>
+          </div>
+          <form id="petForm" class="form form--max" novalidate>
+            <input type="hidden" id="petFormId" value="">
+            <div class="form__group">
+              <label for="petName" class="form__label">Nombre *</label>
+              <input type="text" id="petName" class="form__input" placeholder="Ej: Max" required>
+              <span class="form__error" id="petNameError"></span>
+            </div>
+            <div class="form__row">
+              <div class="form__group">
+                <label for="petSpecies" class="form__label">Especie *</label>
+                <select id="petSpecies" class="form__select" required>
+                  <option value="">Seleccione una mascota</option>
+                  <option value="Perro">🐶 Perro</option>
+                  <option value="Gato">🐱 Gato</option>
+                  <option value="Conejo">🐰 Conejo</option>
+                  <option value="Hámster">🐹 Hámster</option>
+                  <option value="Cobayo">🐹 Cobayo (Cuy)</option>
+                  <option value="Hurón">🦦 Hurón</option>
+                  <option value="Chinchilla">🐭 Chinchilla</option>
+                  <option value="Loro">🦜 Loro</option>
+                </select>
+                <span class="form__error" id="petSpeciesError"></span>
+              </div>
+              <div class="form__group">
+                <label for="petBreed" class="form__label">Raza</label>
+                <input type="text" id="petBreed" class="form__input" placeholder="Ej: Labrador">
+                <span class="form__error" id="petBreedError"></span>
+              </div>
+            </div>
+            <div class="form__row">
+              <div class="form__group">
+                <label for="petBirthDate" class="form__label">Fecha de nacimiento</label>
+                <input type="date" id="petBirthDate" class="form__input">
+              </div>
+              <div class="form__group">
+                <label for="petWeight" class="form__label">Peso (kg)</label>
+                <input type="number" id="petWeight" class="form__input" placeholder="Ej: 12.5" step="0.1" min="0">
+                <span class="form__error" id="petWeightError"></span>
+              </div>
+            </div>
+            <div class="form__actions">
+              <button type="submit" class="btn btn--primary" id="petFormSubmit">Guardar</button>
+              <button type="button" class="btn btn--secondary" id="petFormCancel">Cancelar</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ===== Mascotas: Detalle / Historial (RF-07, RF-08) ===== -->
+        <section id="view-pet-detail" class="view-section" data-role="cliente,veterinario,admin" hidden>
+          <div class="section-header">
+            <button class="btn btn--icon" id="petDetailBack" aria-label="Volver">←</button>
+            <h2 class="section__title" id="petDetailName">Mascota</h2>
+          </div>
+          <div class="pet-detail" id="petDetailInfo"></div>
+          <div class="pet-health-summary" id="petHealthSummary"></div>
+          <div class="tabs" id="petTabs" role="tablist">
+            <button class="tab tab--active" data-tab="history" role="tab" aria-selected="true">Historial clínico</button>
+            <button class="tab" data-tab="vaccines" role="tab" aria-selected="false">Vacunas</button>
+          </div>
+          <div id="petHistory" class="tab-content tab-content--active" role="tabpanel" aria-label="Historial clínico"></div>
+          <div id="petVaccines" class="tab-content" role="tabpanel" aria-label="Vacunas" hidden>
+            <div class="section-header section-header--inner">
+              <h3 class="subtitle">Vacunas</h3>
+              <button class="btn btn--small btn--primary" id="addVaccineBtn">+ Agregar</button>
+            </div>
+            <div id="vaccinesList"></div>
+          </div>
+        </section>
+
+        <!-- ===== Vacuna: Formulario (RF-08) ===== -->
+        <section id="view-vaccine-form" class="view-section" data-role="veterinario,admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Registrar Vacuna</h2>
+          </div>
+          <form id="vaccineForm" class="form form--max" novalidate>
+            <input type="hidden" id="vaccinePetId" value="">
+            <div class="form__group">
+              <label for="vaccineName" class="form__label">Vacuna *</label>
+              <input type="text" id="vaccineName" class="form__input" placeholder="Ej: Antirrábica" required>
+              <span class="form__error" id="vaccineNameError"></span>
+            </div>
+            <div class="form__row">
+              <div class="form__group">
+                <label for="vaccineDate" class="form__label">Fecha de aplicación *</label>
+                <input type="date" id="vaccineDate" class="form__input" required>
+              </div>
+              <div class="form__group">
+                <label for="vaccineNextDate" class="form__label">Próxima dosis</label>
+                <input type="date" id="vaccineNextDate" class="form__input">
+              </div>
+            </div>
+            <div class="form__actions">
+              <button type="submit" class="btn btn--primary">Guardar</button>
+              <button type="button" class="btn btn--secondary" id="vaccineFormCancel">Cancelar</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ===== Citas: Lista (RF-09, RF-11, RF-12, RF-13) ===== -->
+        <section id="view-appointments" class="view-section" data-role="cliente,veterinario,admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Citas</h2>
+            <button class="btn btn--primary" id="addAppointmentBtn">+ Nueva Cita</button>
+          </div>
+          <div class="filter-bar" id="appointmentFilters">
+            <button class="filter-btn filter-btn--active" data-filter="all">Todas</button>
+            <button class="filter-btn" data-filter="pendiente">Pendientes</button>
+            <button class="filter-btn" data-filter="confirmada">Confirmadas</button>
+            <button class="filter-btn" data-filter="completada">Completadas</button>
+            <button class="filter-btn" data-filter="cancelada">Canceladas</button>
+          </div>
+          <div class="search-bar">
+            <input type="text" id="appointmentSearch" class="form__input" placeholder="Buscar por mascota, veterinario o cliente..." aria-label="Buscar citas">
+          </div>
+          <div class="filter-bar">
+            <select id="appointmentPetFilter" class="form__select form__select--small" aria-label="Filtrar por mascota">
+              <option value="">Todas las mascotas</option>
+            </select>
+          </div>
+          <div id="appointmentsList" class="card-grid" aria-live="polite"></div>
+        </section>
+
+        <!-- ===== Citas: Formulario (RF-09, RF-11) ===== -->
+        <section id="view-appointment-form" class="view-section" data-role="cliente,veterinario,admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title" id="appointmentFormTitle">Nueva Cita</h2>
+          </div>
+          <form id="appointmentForm" class="form form--max" novalidate>
+            <input type="hidden" id="appointmentFormId" value="">
+            <div class="form__row">
+              <div class="form__group">
+                <label for="appointmentSpecies" class="form__label">Tipo de mascota *</label>
+                <select id="appointmentSpecies" class="form__select" required>
+                  <option value="">Seleccionar tipo</option>
+                  <option value="Perro">🐶 Perro</option>
+                  <option value="Gato">🐱 Gato</option>
+                  <option value="Conejo">🐰 Conejo</option>
+                  <option value="Hámster">🐹 Hámster</option>
+                  <option value="Cobayo">🐹 Cobayo (Cuy)</option>
+                  <option value="Hurón">🦦 Hurón</option>
+                  <option value="Chinchilla">🐭 Chinchilla</option>
+                  <option value="Loro">🦜 Loro</option>
+                </select>
+              </div>
+              <div class="form__group">
+                <label for="appointmentService" class="form__label">Servicio *</label>
+                <select id="appointmentService" class="form__select" required>
+                  <option value="">Seleccionar servicio</option>
+                </select>
+                <span class="form__error" id="appointmentServiceError"></span>
+              </div>
+              <div class="form__group">
+                <label for="appointmentVet" class="form__label">Veterinario *</label>
+                <select id="appointmentVet" class="form__select" required>
+                  <option value="">Seleccionar veterinario</option>
+                </select>
+                <span class="form__error" id="appointmentVetError"></span>
+              </div>
+            </div>
+            <div class="form__row">
+              <div class="form__group">
+                <label for="appointmentDate" class="form__label">Fecha *</label>
+                <input type="date" id="appointmentDate" class="form__input" required>
+                <span class="form__error" id="appointmentDateError"></span>
+              </div>
+              <div class="form__group">
+                <label for="appointmentTime" class="form__label">Hora *</label>
+                <select id="appointmentTime" class="form__select" required>
+                  <option value="">Seleccionar horario</option>
+                </select>
+                <span class="form__error" id="appointmentTimeError"></span>
+              </div>
+            </div>
+            <div class="form__row">
+              <div class="form__group form__group--disabled" id="waitlistGroup">
+                <label class="form__label">
+                  <input type="checkbox" id="appointmentWaitlist">
+                  Unirme a lista de espera si no hay disponibilidad
+                </label>
+              </div>
+            </div>
+            <div id="availabilityMsg" class="form__info" hidden></div>
+            <div class="form__actions">
+              <button type="submit" class="btn btn--primary" id="appointmentFormSubmit">Agendar</button>
+              <button type="button" class="btn btn--secondary" id="appointmentFormCancel">Cancelar</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ===== Citas: Notas clínicas (RF-17) ===== -->
+        <section id="view-appointment-notes" class="view-section" data-role="veterinario,admin" hidden>
+          <div class="section-header">
+            <button class="btn btn--icon" id="notesBackBtn">←</button>
+            <h2 class="section__title">Notas Clínicas</h2>
+          </div>
+          <div id="notesAppointmentInfo" class="info-box"></div>
+          <form id="notesForm" class="form form--max" novalidate>
+            <input type="hidden" id="notesAppointmentId" value="">
+            <div class="form__group">
+              <label for="notesDiagnosis" class="form__label">Diagnóstico</label>
+              <textarea id="notesDiagnosis" class="form__textarea" rows="3" placeholder="Diagnóstico del paciente..."></textarea>
+            </div>
+            <div class="form__group">
+              <label for="notesTreatment" class="form__label">Tratamiento aplicado</label>
+              <textarea id="notesTreatment" class="form__textarea" rows="3" placeholder="Tratamiento, medicación, recomendaciones..."></textarea>
+            </div>
+            <div class="form__group">
+              <label for="notesObservations" class="form__label">Observaciones</label>
+              <textarea id="notesObservations" class="form__textarea" rows="3" placeholder="Observaciones adicionales..."></textarea>
+            </div>
+            <div class="form__actions">
+              <button type="submit" class="btn btn--primary">Guardar notas</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ===== Calendario (RF-14) ===== -->
+        <section id="view-calendar" class="view-section" data-role="veterinario,admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Calendario</h2>
+          </div>
+          <div class="calendar-toolbar">
+            <button class="btn btn--icon" id="calPrev" aria-label="Anterior">‹</button>
+            <h3 class="calendar-title" id="calTitle">Junio 2026</h3>
+            <button class="btn btn--icon" id="calNext" aria-label="Siguiente">›</button>
+            <div class="calendar-view-switch">
+              <button class="btn btn--small" data-view="month">Mes</button>
+              <button class="btn btn--small" data-view="week">Semana</button>
+              <button class="btn btn--small" data-view="day">Día</button>
+            </div>
+          </div>
+          <div id="calendarGrid" class="calendar-grid"></div>
+        </section>
+
+        <!-- ===== Servicios (RF-19) ===== -->
+        <section id="view-services" class="view-section" data-role="admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Gestión de Servicios</h2>
+            <button class="btn btn--primary" id="addServiceBtn">+ Nuevo Servicio</button>
+          </div>
+          <div id="servicesList" class="card-grid"></div>
+        </section>
+
+        <!-- ===== Reportes (RF-20) ===== -->
+        <section id="view-reports" class="view-section" data-role="admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Reportes</h2>
+            <button class="btn btn--primary" id="exportCsvBtn">Exportar CSV</button>
+          </div>
+          <div class="form form--max">
+            <div class="form__row">
+              <div class="form__group">
+                <label for="reportDateFrom" class="form__label">Desde</label>
+                <input type="date" id="reportDateFrom" class="form__input">
+              </div>
+              <div class="form__group">
+                <label for="reportDateTo" class="form__label">Hasta</label>
+                <input type="date" id="reportDateTo" class="form__input">
+              </div>
+            </div>
+            <div class="form__row">
+              <div class="form__group">
+                <label for="reportVet" class="form__label">Veterinario</label>
+                <select id="reportVet" class="form__select">
+                  <option value="">Todos</option>
+                </select>
+              </div>
+              <div class="form__group">
+                <label for="reportSpecies" class="form__label">Especie</label>
+                <select id="reportSpecies" class="form__select">
+                  <option value="">Todas</option>
+                  <option value="Perro">Perro</option>
+                  <option value="Gato">Gato</option>
+                  <option value="Ave">Ave</option>
+                  <option value="Roedor">Roedor</option>
+                  <option value="Reptil">Reptil</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn--primary" id="applyReportFilters">Aplicar filtros</button>
+          </div>
+          <div id="reportResults" class="card-grid"></div>
+        </section>
+
+        <!-- ===== Usuarios (admin) ===== -->
+        <section id="view-users" class="view-section" data-role="admin" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Usuarios</h2>
+          </div>
+          <div id="usersList" class="card-grid"></div>
+        </section>
+
+        <!-- ===== Perfil (RF-04) ===== -->
+        <section id="view-profile" class="view-section" data-role="all" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Mi Perfil</h2>
+          </div>
+          <form id="profileForm" class="form form--max" novalidate>
+            <div class="form__group">
+              <label for="profileName" class="form__label">Nombre completo</label>
+              <input type="text" id="profileName" class="form__input" required>
+              <span class="form__error" id="profileNameError"></span>
+            </div>
+            <div class="form__row">
+              <div class="form__group">
+                <label for="profileEmail" class="form__label">Correo electrónico</label>
+                <input type="email" id="profileEmail" class="form__input" disabled>
+              </div>
+              <div class="form__group">
+                <label for="profilePhone" class="form__label">Teléfono</label>
+                <input type="tel" id="profilePhone" class="form__input">
+              </div>
+            </div>
+            <div class="form__group">
+              <label for="profileAddress" class="form__label">Dirección</label>
+              <input type="text" id="profileAddress" class="form__input" placeholder="Calle, número, colonia...">
+            </div>
+            <div class="form__actions">
+              <button type="submit" class="btn btn--primary">Guardar cambios</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- ===== Lista de espera (RF-16) ===== -->
+        <section id="view-waitlist" class="view-section" data-role="admin,veterinario" hidden>
+          <div class="section-header">
+            <h2 class="section__title">Lista de Espera</h2>
+          </div>
+          <div id="waitlistContainer" class="card-grid"></div>
+        </section>
+
+        <!-- ===== Modal genérico ===== -->
+        <div id="modalOverlay" class="modal-overlay" hidden role="dialog" aria-modal="true">
+          <div class="modal" id="modalContent">
+            <div class="modal__header">
+              <h3 class="modal__title" id="modalTitle"></h3>
+              <button class="modal__close" id="modalClose" aria-label="Cerrar">×</button>
+            </div>
+            <div class="modal__body" id="modalBody"></div>
+          </div>
+        </div>
+
+        <!-- ===== Toast container ===== -->
+        <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
